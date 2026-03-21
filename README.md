@@ -47,6 +47,8 @@ TWILIO_AUTH_TOKEN=your_auth_token_here
 TWILIO_WHATSAPP_NUMBER=whatsapp:+14155238886
 CRON_SECRET=generate_a_random_string_here
 ADMIN_PASSWORD=pick_a_password
+UPSTASH_REDIS_REST_URL=https://your-instance.upstash.io
+UPSTASH_REDIS_REST_TOKEN=your_token_here
 ```
 
 Generate a cron secret:
@@ -91,6 +93,8 @@ git push -u origin main
    - `TWILIO_WHATSAPP_NUMBER`
    - `CRON_SECRET`
    - `ADMIN_PASSWORD`
+   - `UPSTASH_REDIS_REST_URL`
+   - `UPSTASH_REDIS_REST_TOKEN`
 3. Deploy!
 
 ### 3. Cron job
@@ -101,20 +105,18 @@ The `vercel.json` already configures a cron job that runs every hour (`0 * * * *
 
 ---
 
-## ⚠️ Important: Storage
+## Storage
 
-This project uses **file-based storage in `/tmp`** for simplicity. On Vercel serverless, `/tmp` is ephemeral — data may be lost between cold starts.
+This project uses **Upstash Redis** for persistent storage (recommended) with a **`/tmp` file fallback** for local development.
 
-**For production, swap to one of these:**
+### Set up Upstash (free, 2 minutes)
 
-| Option | Difficulty | Free Tier |
-|--------|-----------|-----------|
-| [Vercel KV](https://vercel.com/docs/storage/vercel-kv) | Easy | 256MB |
-| [Upstash Redis](https://upstash.com) | Easy | 10K commands/day |
-| [Vercel Postgres](https://vercel.com/docs/storage/vercel-postgres) | Medium | 256MB |
-| [PlanetScale](https://planetscale.com) | Medium | 1 database |
+1. Go to [console.upstash.com](https://console.upstash.com) and create a free account
+2. Create a new Redis database (pick the region closest to your Vercel deployment)
+3. Copy the **REST URL** and **REST Token** from the database details page
+4. Add them as `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in your env
 
-To swap storage, replace the functions in `lib/gym.ts` (`getMembers`, `saveMembers`, etc.) with your database calls. The API routes don't need to change.
+That's it. The app auto-detects: if those env vars exist, it uses Redis. If not, it falls back to `/tmp` (fine for `npm run dev` locally, but ephemeral on Vercel).
 
 ---
 

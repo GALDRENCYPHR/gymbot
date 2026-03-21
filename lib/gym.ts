@@ -1,4 +1,19 @@
-// Aggressive gym motivation messages — rotated daily
+// ─────────────────────────────────────────────────────
+// Storage layer — Upstash Redis (production) or /tmp JSON (local dev)
+// ─────────────────────────────────────────────────────
+
+export interface Member {
+  id: string;
+  name: string;
+  phone: string;         // E.164: +447700900000
+  timezone: string;       // IANA: Europe/London
+  reminderHour: number;   // 0-23 in their local timezone
+  active: boolean;
+  joinedAt: string;       // ISO date
+}
+
+// ── Messages ────────────────────────────────────────
+
 export const MESSAGES: string[] = [
   "🏋️ GET UP. GET TO THE GYM. NO EXCUSES.",
   "🔥 Your future self is watching. Don't disappoint them.",
@@ -18,7 +33,6 @@ export const MESSAGES: string[] = [
 ];
 
 export function getTodaysMessage(): string {
-  // Use day-of-year to rotate messages predictably
   const now = new Date();
   const start = new Date(now.getFullYear(), 0, 0);
   const diff = now.getTime() - start.getTime();
@@ -27,36 +41,50 @@ export function getTodaysMessage(): string {
 }
 
 export function getPersonalMessage(name: string): string {
-  const msg = getTodaysMessage();
-  return `${name}, ${msg}`;
+  return `${name}, ${getTodaysMessage()}`;
 }
 
-export interface Member {
-  id: string;
-  name: string;
-  phone: string;         // E.164 format: +447700900000
-  timezone: string;       // IANA timezone: Europe/London
-  reminderHour: number;   // 0-23 in their local timezone
-  active: boolean;
-  joinedAt: string;       // ISO date string
+// ── Storage abstraction ─────────────────────────────
+
+const REDIS_KEY = "gymbot:members";
+
+function useRedis(): boolean {
+  return !!(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
 }
 
-// Simple file-based storage using Vercel KV alternative (JSON in /tmp for demo,
-// but you should swap to Vercel KV, Upstash Redis, or a database for production)
+// --- Redis storage ---
+async function getRedis() {
+  const { Redis } = await import("@upstash/redis");
+  return new Redis({
+    url: process.env.UPSTASH_REDIS_REST_URL!,
+    token: process.env.UPSTASH_REDIS_REST_TOKEN!,
+  });
+}
+
+async function getMembersRedis(): Promise<Member[]> {
+  const redis = await getRedis();
+  const data = await redis.get<Member[]>(REDIS_KEY);
+  return data || [];
+}
+
+async function saveMembersRedis(members: Member[]): Promise<void> {
+  const redis = await getRedis();
+  await redis.set(REDIS_KEY, members);
+}
+
+// --- File storage (local dev fallback) ---
 import { readFile, writeFile, mkdir } from "fs/promises";
 import path from "path";
 
 const DATA_DIR = "/tmp/gymbot-data";
 const MEMBERS_FILE = path.join(DATA_DIR, "members.json");
 
-async function ensureDataDir() {
-  try {
-    await mkdir(DATA_DIR, { recursive: true });
-  } catch {}
+async function ensureDir() {
+  try { await mkdir(DATA_DIR, { recursive: true }); } catch {}
 }
 
-export async function getMembers(): Promise<Member[]> {
-  await ensureDataDir();
+async function getMembersFile(): Promise<Member[]> {
+  await ensureDir();
   try {
     const data = await readFile(MEMBERS_FILE, "utf-8");
     return JSON.parse(data);
@@ -65,15 +93,26 @@ export async function getMembers(): Promise<Member[]> {
   }
 }
 
-export async function saveMembers(members: Member[]): Promise<void> {
-  await ensureDataDir();
+async function saveMembersFile(members: Member[]): Promise<void> {
+  await ensureDir();
   await writeFile(MEMBERS_FILE, JSON.stringify(members, null, 2));
 }
 
-export async function addMember(member: Omit<Member, "id" | "joinedAt" | "active">): Promise<Member> {
+// ── Public API ──────────────────────────────────────
+
+export async function getMembers(): Promise<Member[]> {
+  return useRedis() ? getMembersRedis() : getMembersFile();
+}
+
+export async function saveMembers(members: Member[]): Promise<void> {
+  return useRedis() ? saveMembersRedis(members) : saveMembersFile(members);
+}
+
+export async function addMember(
+  member: Omit<Member, "id" | "joinedAt" | "active">
+): Promise<Member> {
   const members = await getMembers();
-  
-  // Check for duplicates
+
   if (members.find((m) => m.phone === member.phone)) {
     throw new Error("This number is already signed up");
   }

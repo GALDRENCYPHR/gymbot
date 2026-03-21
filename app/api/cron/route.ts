@@ -19,26 +19,6 @@ export async function GET(request: Request) {
   const results: { phone: string; success: boolean; error?: string }[] = [];
 
   for (const member of activeMembers) {
-    // Get current hour in member's timezone
-    const now = new Date();
-    let memberHour: number;
-    try {
-      const formatter = new Intl.DateTimeFormat("en-US", {
-        timeZone: member.timezone,
-        hour: "numeric",
-        hour12: false,
-      });
-      memberHour = parseInt(formatter.format(now), 10);
-    } catch {
-      // Fallback to UTC if timezone is invalid
-      memberHour = now.getUTCHours();
-    }
-
-    // Only send if it's their reminder hour
-    if (memberHour !== member.reminderHour) {
-      continue;
-    }
-
     const message = getPersonalMessage(member.name);
     const result = await sendWhatsApp(member.phone, message);
     results.push({

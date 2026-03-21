@@ -2,30 +2,6 @@
 
 import { useState, useEffect } from "react";
 
-const TIMEZONES = [
-  "Europe/London",
-  "Europe/Dublin",
-  "Europe/Paris",
-  "Europe/Berlin",
-  "Europe/Moscow",
-  "America/New_York",
-  "America/Chicago",
-  "America/Denver",
-  "America/Los_Angeles",
-  "Africa/Lagos",
-  "Asia/Dubai",
-  "Asia/Kolkata",
-  "Asia/Tokyo",
-  "Asia/Shanghai",
-  "Australia/Sydney",
-  "Pacific/Auckland",
-];
-
-const HOURS = Array.from({ length: 24 }, (_, i) => ({
-  value: i,
-  label: `${i.toString().padStart(2, "0")}:00`,
-}));
-
 const ROTATING_MSGS = [
   "GET UP. GET TO THE GYM. NO EXCUSES.",
   "Your future self is watching. Don't disappoint them.",
@@ -50,8 +26,6 @@ interface Member {
 export default function Home() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [timezone, setTimezone] = useState("Europe/London");
-  const [reminderHour, setReminderHour] = useState(6);
   const [status, setStatus] = useState<{
     type: "success" | "error";
     msg: string;
@@ -98,8 +72,8 @@ export default function Home() {
         body: JSON.stringify({
           name: name.trim(),
           phone: cleaned,
-          timezone,
-          reminderHour,
+          timezone: "Europe/London",
+          reminderHour: 5,
         }),
       });
       const data = await res.json();
@@ -108,7 +82,7 @@ export default function Home() {
       } else {
         setStatus({
           type: "success",
-          msg: `${name.trim()} is locked in. Daily messages at ${reminderHour.toString().padStart(2, "0")}:00. No mercy.`,
+          msg: `${name.trim()} is locked in. Daily messages incoming. No mercy.`,
         });
         setName("");
         setPhone("");
@@ -360,38 +334,6 @@ export default function Home() {
             />
           </div>
 
-          {/* Timezone + Hour */}
-          <div style={{ display: "flex", gap: 14, marginBottom: 18 }}>
-            <div style={{ flex: 1 }}>
-              <label style={labelStyle}>TIMEZONE</label>
-              <select
-                style={inputStyle}
-                value={timezone}
-                onChange={(e) => setTimezone(e.target.value)}
-              >
-                {TIMEZONES.map((tz) => (
-                  <option key={tz} value={tz}>
-                    {tz.replace(/_/g, " ")}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div style={{ flex: 1 }}>
-              <label style={labelStyle}>REMINDER TIME</label>
-              <select
-                style={inputStyle}
-                value={reminderHour}
-                onChange={(e) => setReminderHour(Number(e.target.value))}
-              >
-                {HOURS.map((h) => (
-                  <option key={h.value} value={h.value}>
-                    {h.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
           {/* Status */}
           {status && (
             <div
@@ -440,10 +382,44 @@ export default function Home() {
               lineHeight: 1.7,
             }}
           >
-            One WhatsApp message per day at your chosen time.
+            One WhatsApp message every morning at 5am UTC.
             <br />
             Unsubscribe anytime (but we'll judge you).
           </p>
+
+          {/* Sandbox join step */}
+          <div
+            style={{
+              marginTop: 18,
+              padding: "14px 16px",
+              border: "1px solid #F4D35E33",
+              background: "#F4D35E0A",
+            }}
+          >
+            <div
+              style={{
+                fontSize: 10,
+                fontWeight: 700,
+                letterSpacing: 2,
+                color: "#F4D35E",
+                marginBottom: 6,
+              }}
+            >
+              ⚠️ REQUIRED FIRST STEP
+            </div>
+            <div style={{ fontSize: 11, color: "#999", lineHeight: 1.7 }}>
+              Save{" "}
+              <span style={{ color: "#EAEAEA", fontWeight: 700 }}>
+                +1 (415) 523-8886
+              </span>{" "}
+              to your contacts, then send{" "}
+              <span style={{ color: "#F4D35E", fontWeight: 700 }}>
+                join &lt;your-sandbox-code&gt;
+              </span>{" "}
+              on WhatsApp. You'll get this code from the admin.
+              Without this, Twilio can't reach you.
+            </div>
+          </div>
         </div>
       </div>
 
@@ -630,9 +606,8 @@ export default function Home() {
                         <div
                           style={{ fontSize: 11, color: "#777", marginTop: 3 }}
                         >
-                          {m.phone} ·{" "}
-                          {m.reminderHour.toString().padStart(2, "0")}:00 ·{" "}
-                          {m.timezone.split("/")[1]?.replace(/_/g, " ")}
+                          {m.phone} · joined{" "}
+                          {new Date(m.joinedAt).toLocaleDateString()}
                         </div>
                       </div>
                       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
